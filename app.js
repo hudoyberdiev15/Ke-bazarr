@@ -700,7 +700,7 @@ function txForm(){
  return '<button class="btn alt" onclick="AM.tk=null;admDraw()">← Orqaga</button><div class="lb">Kalit: '+k+'</div>'+[["Oʻzbekcha (lotin). Kirill avtomatik chiqadi",0],["Русский",1],["English",2]].map(function(x){return '<label for="tx'+x[1]+'">'+x[0]+'</label><textarea id="tx'+x[1]+'" rows="3" oninput="txSetK(\''+k+'\','+x[1]+',this.value)">'+esc(D[k][x[1]])+'</textarea>'}).join("")+(CFG.txt[k]?'<button class="btn alt full" onclick="delete CFG.txt[AM.tk];chgC();admDraw()">Asl matnni qaytarish</button>':'')
 }
 function tCt(){var c=CFG.ct;return fl("Telefon raqami (koʻrinadigan)","ct1",c.phone,"CFG.ct.phone=this.value;chgC()")+fl("WhatsApp raqami (faqat raqamlar, masalan 998901234567)","ct2",c.wa,"CFG.ct.wa=this.value;chgC()")+fl("Instagram nomi (@ belgisiz)","ct3",c.ig,"CFG.ct.ig=this.value;chgC()")+fl("Telegram nomi (@ belgisiz). Buyurtmalar ham shu yerga keladi","ct4",c.tg,"setTg(this.value)")+fl("Xaritada qidiriladigan manzil","ct5",c.map,"CFG.ct.map=this.value;chgC()")+'<div class="lb">Manzil matni</div>'+tri("ct_addr")+'<div class="lb">Ish vaqti</div>'+tri("ct_hrsv")}
-function tMore(){return '<h3 style="margin:0 0 6px">Hamma uchun eʼlon qilish</h3><p>Narx, mahsulot va «Bor/Yoʻq» oʻzgarishlari avval faqat shu qurilmada koʻrinadi. Pastdagi <b>Hamma uchun eʼlon qilish</b> tugmasi ularni barcha mijozlarga yuboradi.</p><p style="font-size:13px;opacity:.8"><b>Server bilan (npm start):</b> avtomatik saqlanadi.<br><b>GitHub Pages:</b> tugma <code>data.json</code> faylini yuklab beradi. Uni repository\'ga yuklasangiz (eskisini almashtirib), 1–2 daqiqada hamma koʻradi.</p><button class="btn alt full" onclick="discard()">Qoralamani bekor qilish</button><button class="btn alt full" onclick="factoryAsk()">Zavod sozlamalariga qaytarish</button>'}
+function tMore(){return '<h3 style="margin:0 0 6px">Hamma uchun eʼlon qilish</h3><p>Narx, mahsulot va «Bor/Yoʻq» oʻzgarishlari avval faqat shu qurilmada koʻrinadi. Pastdagi <b>Hamma uchun eʼlon qilish</b> tugmasi ularni barcha mijozlarga yuboradi.</p>'+fl("GitHub repository (foydalanuvchi/nom)","gh1",ghCfg().repo||"","ghSet(\'repo\',this.value)")+'<label for="gh2">GitHub kaliti (token)</label><input id="gh2" type="password" autocomplete="off" value="'+esc(ghCfg().token||"")+'" oninput="ghSet(\'token\',this.value)"><p style="font-size:13px;opacity:.8">Kalit faqat shu qurilmada saqlanadi. Uni hech kimga bermang.</p><button class="btn alt full" onclick="discard()">Qoralamani bekor qilish</button><button class="btn alt full" onclick="factoryAsk()">Zavod sozlamalariga qaytarish</button>'}
 function discard(){try{localStorage.removeItem("kj_draft")}catch(e){}CFG=readPub();drawAll();AM.msg="Qoralama bekor qilindi.";admDraw()}
 function factoryAsk(){sheet('<h2>Hammasini qaytarasizmi?</h2><p style="color:var(--mute)">Logo, ranglar, matnlar, mahsulotlar asl holatiga qaytadi. Eʼlon qilmaguningizcha boshqalarga taʼsir qilmaydi.</p><button class="btn full" onclick="CFG=cl(CFG0);closeSheet();chgC();admDraw()">Ha, qaytarish</button><button class="btn alt full" onclick="closeSheet()">Bekor qilish</button>')}
 function L3(lab,id,arr,path){return ["Oʻzbekcha","Русский","English"].map(function(n,i){return fl(lab+" ("+n+")",id+i,(arr||[])[i]||"",path+"["+i+"]=this.value;chgC()")}).join("")}
@@ -722,9 +722,24 @@ function exportData(body){
  try{var bl=new Blob([body],{type:"application/json"}),u=URL.createObjectURL(bl),a=document.createElement("a");a.href=u;a.download="data.json";document.body.appendChild(a);a.click();setTimeout(function(){document.body.removeChild(a);URL.revokeObjectURL(u)},1500);
   setMsg("data.json yuklab olindi. Uni GitHub repository'ga yuklang (Add file → Upload files, eskisini almashtiring). 1–2 daqiqada hammada yangilanadi.")}catch(e){setMsg("Faylni yuklab olib boʻlmadi.")}
 }
+/* GitHub'ga toʻgʻridan-toʻgʻri eʼlon qilish. Kalit faqat admin qurilmasida saqlanadi. */
+function ghCfg(){var c={};try{c=JSON.parse(localStorage.getItem("kj_gh"))||{}}catch(e){}
+ if(!c.repo&&/\.github\.io$/.test(location.hostname)){var u=location.hostname.split(".")[0],r=location.pathname.split("/")[1];c.repo=u+"/"+(r&&r.indexOf(".")<0?r:location.hostname)}
+ return c}
+function ghSet(k,v){var c=ghCfg();c[k]=v.trim();try{localStorage.setItem("kj_gh",JSON.stringify(c))}catch(e){}}
+function published(body,msg){try{localStorage.removeItem("kj_draft")}catch(e){}PUBJ=JSON.parse(body);PUBS=JSON.stringify(PUBJ);try{localStorage.setItem("kj_pub",PUBS)}catch(e){}setMsg(msg)}
+function ghPublish(body){
+ var c=ghCfg(),url="https://api.github.com/repos/"+c.repo+"/contents/data.json",hd={Authorization:"Bearer "+c.token,Accept:"application/vnd.github+json"};
+ function fail(r){throw new Error(String(r.status))}
+ fetch(url,{headers:hd,cache:"no-store"}).then(function(r){return r.ok?r.json():r.status==404?{}:fail(r)}).then(function(j){
+  return fetch(url,{method:"PUT",headers:hd,body:JSON.stringify({message:"Kesh Joja: yangilanish",content:btoa(unescape(encodeURIComponent(body))),sha:j.sha})}).then(function(r){return r.ok?r:fail(r)})
+ }).then(function(){published(body,"Eʼlon qilindi ✓ 1–3 daqiqada hamma qurilmada yangilanadi.")}).catch(function(e){
+  setMsg(e.message=="401"?"GitHub kaliti notoʻgʻri yoki muddati tugagan.":e.message=="403"||e.message=="404"?"Repository nomi yoki kalit ruxsati notoʻgʻri (Contents: Read and write kerak).":"Eʼlon qilinmadi. Internetni tekshirib, qayta bosing.")})
+}
 function admPublish(){
  setMsg("Eʼlon qilinmoqda...");
  var body=JSON.stringify(cl(CFG));
+ var g=ghCfg();if(g.token&&g.repo){ghPublish(body);return}
  fetch("api/data",{method:"PUT",headers:{"Content-Type":"application/json","X-Admin-Code":ADC||""},body:body}).then(function(r){
   if(r.status==401)throw new Error("code");
   if(r.status==429)throw new Error("many");
@@ -735,7 +750,7 @@ function admPublish(){
  }).catch(function(e){
   if(e.message=="code")setMsg("Admin kodi serverda qabul qilinmadi.");
   else if(e.message=="many")setMsg("Juda koʻp urinish. Biroz kuting.");
-  else exportData(body)
+  else{AM.tab="more";AM.msg="Avval GitHub kalitini bir marta kiriting, keyin yana bosing.";admDraw()}
  })
 }
 function drawAll(){applyCfg();document.getElementById("hlogo").innerHTML=logo(42);
@@ -763,3 +778,7 @@ if(KJ_API)setInterval(poll,15000);document.addEventListener("visibilitychange",f
  var rm=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
  setTimeout(end,rm?900:3600);
 })();
+
+/* ochiq turgan ilova ham yangilanadi */
+setInterval(function(){if(!document.hidden)fetchPub()},60000);
+document.addEventListener("visibilitychange",function(){if(!document.hidden)fetchPub()});
